@@ -262,28 +262,21 @@
                         <!-- Admin: Ringkasan Kehadiran Periode (grafik) -->
                         <div id="admin-charts-widget" class="space-y-4">
                             <div class="grid grid-cols-1 lg:grid-cols-5 gap-4">
-                                <div class="lg:col-span-2 glass-card rounded-2xl p-5 border border-slate-200 bg-white">
+                                <div class="lg:col-span-2 glass-card rounded-2xl p-5 border border-slate-200 bg-white min-w-0">
                                     <h3 class="text-sm font-bold text-slate-800"><i class="fa-solid fa-chart-pie text-blue-600 mr-2"></i>Komposisi Kehadiran</h3>
                                     <p id="chart-komposisi-sub" class="text-[11px] text-slate-500 mt-0.5"></p>
                                     <div id="chart-komposisi" class="mt-3"></div>
                                 </div>
                                 <div class="lg:col-span-3 glass-card rounded-2xl p-5 border border-slate-200 bg-white min-w-0">
-                                    <h3 class="text-sm font-bold text-slate-800"><i class="fa-solid fa-chart-column text-blue-600 mr-2"></i>Tren Ketidakhadiran Harian</h3>
-                                    <p class="text-[11px] text-slate-500 mt-0.5">% JP Izin, Sakit, dan Alpa per hari efektif. Arahkan kursor ke batang untuk rincian.</p>
-                                    <div id="chart-tren" class="mt-3"></div>
-                                </div>
-                            </div>
-                            <div class="grid grid-cols-1 lg:grid-cols-5 gap-4">
-                                <div class="lg:col-span-3 glass-card rounded-2xl p-5 border border-slate-200 bg-white min-w-0">
                                     <h3 class="text-sm font-bold text-slate-800"><i class="fa-solid fa-school text-blue-600 mr-2"></i>Kehadiran per Kelas</h3>
                                     <p class="text-[11px] text-slate-500 mt-0.5">Diurutkan dari persentase hadir terendah. Klik kelas untuk membuka rekapnya.</p>
                                     <div id="chart-kelas" class="mt-3 space-y-2.5"></div>
                                 </div>
-                                <div class="lg:col-span-2 glass-card rounded-2xl p-5 border border-slate-200 bg-white">
-                                    <h3 class="text-sm font-bold text-slate-800"><i class="fa-solid fa-user-xmark text-rose-600 mr-2"></i>Siswa Paling Sering Tidak Hadir</h3>
-                                    <p class="text-[11px] text-slate-500 mt-0.5">Berdasarkan jumlah JP Izin + Sakit + Alpa. Klik nama untuk rinciannya.</p>
-                                    <div id="chart-siswa" class="mt-3 space-y-1.5"></div>
-                                </div>
+                            </div>
+                            <div class="glass-card rounded-2xl p-5 border border-slate-200 bg-white min-w-0">
+                                <h3 class="text-sm font-bold text-slate-800"><i class="fa-solid fa-user-xmark text-rose-600 mr-2"></i>Siswa Paling Sering Tidak Hadir</h3>
+                                <p class="text-[11px] text-slate-500 mt-0.5">Berdasarkan jumlah JP Izin + Sakit + Alpa. Klik nama untuk rinciannya.</p>
+                                <div id="chart-siswa" class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2"></div>
                             </div>
                         </div>
 
@@ -628,7 +621,7 @@
         window.firebaseConfig = {
             // ===== GANTI dengan konfigurasi project Firebase masing-masing =====
             // Firebase Console > Project settings (ikon gerigi) > General > Your apps > SDK setup and configuration > Config
-              apiKey: "AIzaSyDmTvpVffHVLSlGtMxEU1FGuZ07kU4wcRI",
+             apiKey: "AIzaSyDmTvpVffHVLSlGtMxEU1FGuZ07kU4wcRI",
   authDomain: "miftah-7f3ed.firebaseapp.com",
   projectId: "miftah-7f3ed",
   storageBucket: "miftah-7f3ed.firebasestorage.app",
@@ -1521,34 +1514,6 @@
             const donutEl = document.getElementById('chart-komposisi');
             if (donutEl) donutEl.innerHTML = window.donutHtml(tot);
 
-            // 2) Tren ketidakhadiran harian (batang bertumpuk Izin/Sakit/Alpa, % dari JP terisi hari itu)
-            const trenEl = document.getElementById('chart-tren');
-            if (trenEl) {
-                if (!effDays.length) trenEl.innerHTML = `<p class="text-xs text-slate-400 italic text-center py-10">Tidak ada hari efektif pada periode ini.</p>`;
-                else {
-                    const rows = effDays.map(ed => { const c = perDay.get(ed.date); const t = c ? ST.reduce((a, k) => a + c[k], 0) : 0; return { ed, c, t, abs: t ? (c.Izin + c.Sakit + c.Alpa) / t * 100 : 0 }; });
-                    const maxAbs = Math.max(5, ...rows.map(r => r.abs));
-                    const top = Math.ceil(maxAbs / 10) * 10;
-                    const step = rows.length > 25 ? Math.ceil(rows.length / 12) : 1;
-                    const bars = rows.map((r, idx) => {
-                        const label = `${r.ed.dayName}, ${window.formatDateId(r.ed.date)}`;
-                        if (!r.t) return `<div class="flex-1 min-w-[6px] flex flex-col justify-end items-center h-full" title="${esc(label)}: belum ada presensi"><div class="w-full max-w-[22px] h-1.5 rounded-sm border border-dashed border-slate-300"></div></div>`;
-                        const seg = k => r.c[k] ? `<div style="height:${r.c[k] / r.t * 100 / top * 100}%;background:${HEX[k]}" class="w-full"></div>` : '';
-                        const tip = `${label}\nHadir ${fmt(pct(r.c.Hadir, r.t))}% · Izin ${r.c.Izin} · Sakit ${r.c.Sakit} · Alpa ${r.c.Alpa} JP`;
-                        return `<div class="flex-1 min-w-[6px] flex flex-col justify-end items-center h-full cursor-default" title="${esc(tip)}"><div class="w-full max-w-[22px] flex flex-col-reverse rounded-t overflow-hidden gap-px" style="height:100%">${seg('Izin')}${seg('Sakit')}${seg('Alpa')}</div></div>`;
-                    }).join('');
-                    const xl = rows.map((r, idx) => `<div class="flex-1 min-w-[6px] text-center text-[9px] font-bold text-slate-400 tabular-nums">${idx % step === 0 ? Number(r.ed.date.slice(8, 10)) : ''}</div>`).join('');
-                    trenEl.innerHTML = `<div class="flex gap-2">
-                        <div class="flex flex-col justify-between text-[9px] font-bold text-slate-400 tabular-nums h-40 text-right pb-0.5"><span>${top}%</span><span>${top / 2}%</span><span>0%</span></div>
-                        <div class="flex-1 min-w-0">
-                            <div class="relative h-40 border-b border-slate-300"><div class="absolute inset-x-0 top-0 border-t border-dashed border-slate-200"></div><div class="absolute inset-x-0 top-1/2 border-t border-dashed border-slate-200"></div>
-                                <div class="absolute inset-0 flex items-end gap-[3px]">${bars}</div></div>
-                            <div class="flex gap-[3px] mt-1">${xl}</div>
-                        </div></div>
-                        <div class="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-[11px] font-semibold text-slate-600">${['Izin', 'Sakit', 'Alpa'].map(k => `<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm" style="background:${HEX[k]}"></span>${k}</span>`).join('')}<span class="flex items-center gap-1.5"><span class="w-2.5 h-1.5 rounded-sm border border-dashed border-slate-400"></span>Belum diisi</span></div>`;
-                }
-            }
-
             // 3) Per kelas: batang 100% bertumpuk, urut % hadir terendah
             const kelasEl = document.getElementById('chart-kelas');
             if (kelasEl) {
@@ -1568,12 +1533,12 @@
                 const top = Array.from(perStudent.values()).map(p => ({ ...p, abs: p.Izin + p.Sakit + p.Alpa }))
                     .filter(p => p.abs > 0).sort((a, b) => b.abs - a.abs || b.Alpa - a.Alpa).slice(0, 8);
                 const mx = top.length ? top[0].abs : 1;
-                siswaEl.innerHTML = !top.length ? `<p class="text-xs text-emerald-600 font-semibold text-center py-6"><i class="fa-solid fa-circle-check mr-1"></i>Tidak ada siswa yang tidak hadir pada periode ini.</p>` : top.map(p => `
+                siswaEl.innerHTML = !top.length ? `<p class="text-xs text-emerald-600 font-semibold text-center py-6 md:col-span-2"><i class="fa-solid fa-circle-check mr-1"></i>Tidak ada siswa yang tidak hadir pada periode ini.</p>` : top.map(p => `
                     <div class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 items-center">
                         <button type="button" data-nisn="${esc(p.nisn)}" onclick="window.openRekapDetail(this.dataset.nisn)" class="text-left min-w-0"><span class="block text-xs font-bold text-blue-700 hover:underline truncate">${esc(p.nama)}</span><span class="block text-[10px] text-slate-400 font-semibold">${esc(p.kelas)}</span></button>
                         <span class="text-[10px] font-bold text-slate-600 tabular-nums whitespace-nowrap">${p.Izin ? `I ${p.Izin} · ` : ''}${p.Sakit ? `S ${p.Sakit} · ` : ''}A ${p.Alpa}</span>
                         <span class="col-span-2 flex h-1.5 rounded-full overflow-hidden mt-1 gap-[2px]" style="width:${p.abs / mx * 100}%">${['Izin', 'Sakit', 'Alpa'].map(k => p[k] ? `<span style="width:${p[k] / p.abs * 100}%;background:${HEX[k]}"></span>` : '').join('')}</span>
-                    </div>`).join('') + `<p class="text-[10px] text-slate-400 pt-1">Dalam JP · I = Izin, S = Sakit, A = Alpa</p>`;
+                    </div>`).join('') + `<p class="text-[10px] text-slate-400 pt-1 md:col-span-2">Dalam JP · I = Izin, S = Sakit, A = Alpa</p>`;
             }
         };
         window.donutHtml = function(tot) {
