@@ -575,7 +575,7 @@
     <div id="print-area" class="hidden"></div>
 
     <!-- MODAL 1: Confirmation Modal -->
-    <div id="modal-confirm" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm hidden p-4"><div class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl space-y-4"><div class="w-12 h-12 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto text-xl"><i class="fa-solid fa-triangle-exclamation"></i></div><div class="text-center"><h3 id="modal-confirm-title" class="text-base font-extrabold text-slate-800">Konfirmasi</h3><p id="modal-confirm-message" class="text-xs text-slate-500 mt-1 leading-relaxed">Apakah Anda yakin?</p></div><div class="flex gap-2 pt-2"><button onclick="closeModal('modal-confirm')" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors">Batal</button><button id="modal-confirm-ok-btn" class="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs shadow-md transition-colors">Ya, Lanjutkan</button></div></div></div>
+    <div id="modal-confirm" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm hidden p-4"><div class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl space-y-4"><div class="w-12 h-12 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto text-xl"><i class="fa-solid fa-triangle-exclamation"></i></div><div class="text-center"><h3 id="modal-confirm-title" class="text-base font-extrabold text-slate-800">Konfirmasi</h3><p id="modal-confirm-message" class="whitespace-pre-line text-xs text-slate-500 mt-1 leading-relaxed">Apakah Anda yakin?</p></div><div class="flex gap-2 pt-2"><button onclick="closeModal('modal-confirm')" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors">Batal</button><button id="modal-confirm-ok-btn" class="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs shadow-md transition-colors">Ya, Lanjutkan</button></div></div></div>
 
     <!-- MODAL 2: Success Modal -->
     <div id="modal-success" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm hidden p-4"><div class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl space-y-4 text-center"><div class="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto text-xl"><i class="fa-solid fa-circle-check"></i></div><div><h3 id="modal-success-title" class="text-base font-extrabold text-slate-800">Berhasil</h3><p id="modal-success-message" class="text-xs text-slate-500 mt-1 leading-relaxed">Operasi berhasil dilaksanakan.</p></div><button onclick="closeModal('modal-success')" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-md transition-colors">Tutup</button></div></div>
@@ -626,7 +626,9 @@
 
         // PASTE KONFIGURASI FIREBASE ANDA DI SINI
         window.firebaseConfig = {
-  apiKey: "AIzaSyDmTvpVffHVLSlGtMxEU1FGuZ07kU4wcRI",
+            // ===== GANTI dengan konfigurasi project Firebase masing-masing =====
+            // Firebase Console > Project settings (ikon gerigi) > General > Your apps > SDK setup and configuration > Config
+              apiKey: "AIzaSyDmTvpVffHVLSlGtMxEU1FGuZ07kU4wcRI",
   authDomain: "miftah-7f3ed.firebaseapp.com",
   projectId: "miftah-7f3ed",
   storageBucket: "miftah-7f3ed.firebasestorage.app",
@@ -1114,6 +1116,23 @@
         };
 
         // Cek apakah masih ada data presensi format lama yang perlu dimigrasi
+        // Pesan error Firebase yang mudah dipahami (terutama masalah izin / Rules)
+        window.currentAdminEmail = () => (window.auth && window.auth.currentUser && window.auth.currentUser.email) || '(tidak diketahui)';
+        window.permissionHelp = function() {
+            return `Akun "${window.currentAdminEmail()}" tidak diizinkan menulis ke database (project Firebase "${window.firebaseConfig.projectId}").\n\n` +
+                `Penyebab yang paling sering:\n` +
+                `1. Firestore Rules belum di-Publish di project "${window.firebaseConfig.projectId}" (Firebase Console > Firestore Database > Rules > tempel > Publish).\n` +
+                `2. Rules yang terpasang masih versi lama yang membatasi email admin tertentu. Ganti dengan firestore.rules versi terbaru, lalu Publish.\n\n` +
+                `Setelah memperbaiki Rules, tunggu ±1 menit lalu coba lagi.`;
+        };
+        window.firebaseErrorText = function(err) {
+            const code = err && (err.code || '');
+            const msg = (err && err.message) || String(err);
+            if (code === 'permission-denied' || /insufficient permissions/i.test(msg)) return window.permissionHelp();
+            return msg;
+        };
+        window.adminWriteAllowed = null; // null = belum dicek
+
         window.checkLegacyAttendance = async function() {
             window.hasLegacyAttendance = false;
             if (!window.attApi.isRemote()) return false;
@@ -1121,7 +1140,11 @@
                 try {
                     const snap = await window.db.collection(col).limit(1).get();
                     if (!snap.empty) window.hasLegacyAttendance = true;
-                } catch (err) { console.warn('Cek data lama gagal (' + col + '):', err); }
+                    window.adminWriteAllowed = true; // koleksi ini hanya bisa dibaca admin menurut Rules
+                } catch (err) {
+                    console.warn('Cek data lama gagal (' + col + '):', err);
+                    if (err && (err.code === 'permission-denied' || /insufficient permissions/i.test(err.message || ''))) window.adminWriteAllowed = false;
+                }
             }
             return window.hasLegacyAttendance;
         };
@@ -1277,7 +1300,10 @@
             } catch (err) {
                 window.hideLoader();
                 console.error(err);
-                window.showAlert('auth-alert', 'Login berhasil, tetapi data gagal dimuat: ' + err.message + '. Periksa Firestore Security Rules.');
+                const denied = err && (err.code === 'permission-denied' || /insufficient permissions/i.test(err.message || ''));
+                window.showAlert('auth-alert', denied
+                    ? `Login berhasil, tetapi database menolak akses (project "${window.firebaseConfig.projectId}"). Firestore Rules di project ini belum di-Publish. Buka Firebase Console > project "${window.firebaseConfig.projectId}" > Firestore Database > Rules, tempel isi firestore.rules terbaru, lalu Publish dan coba login lagi.`
+                    : 'Login berhasil, tetapi data gagal dimuat: ' + window.firebaseErrorText(err));
                 if (window.auth) await window.auth.signOut().catch(() => {});
                 return;
             }
@@ -1285,7 +1311,10 @@
             sessionStorage.setItem('presensi_user', JSON.stringify(window.currentUser));
             window.showMainApp();
 
-            if (await window.checkLegacyAttendance()) {
+            const hasLegacy = await window.checkLegacyAttendance();
+            if (window.adminWriteAllowed === false) {
+                window.showConfirmModal("Akun Belum Punya Izin Admin", window.permissionHelp() + "\n\nSelama belum diperbaiki, data bisa dilihat tetapi TIDAK bisa disimpan, dihapus, atau direstore.", () => {});
+            } else if (hasLegacy) {
                 window.showConfirmModal("Migrasi Data Presensi",
                     "Ditemukan data presensi format lama. Data ini belum tampil di dashboard & rekap sampai dimigrasi ke format baru. Buka menu Pengaturan untuk migrasi sekarang?",
                     () => window.navigateTo('pengaturan'));
@@ -1728,7 +1757,7 @@
                         : await window.attApi.byRange({ start: periodStart, end: periodEnd });
                 } catch (err) {
                     console.error(err);
-                    alert('Gagal memuat data presensi: ' + err.message);
+                    alert('Gagal memuat data presensi: ' + window.firebaseErrorText(err));
                 }
                 if (token !== window._dashToken) return; // ada render yang lebih baru
 
@@ -2179,7 +2208,7 @@
                 window.showSuccessModal("Berhasil", "Data siswa tersimpan.");
             } catch (err) {
                 window.hideLoader();
-                alert("Gagal menyimpan: " + err.message);
+                alert("Gagal menyimpan: " + window.firebaseErrorText(err));
             } finally {
                 window.isSavingData = false;
             }
@@ -2210,7 +2239,7 @@
                     window.renderSiswaTable();
                 } catch (err) {
                     window.hideLoader();
-                    alert("Gagal menghapus: " + err.message);
+                    alert("Gagal menghapus: " + window.firebaseErrorText(err));
                 } finally {
                     window.isSavingData = false;
                 }
@@ -2266,7 +2295,7 @@
                 if (skipped.length) console.warn('Baris dilewati:\n' + skipped.join('\n'));
             } catch (err) {
                 window.hideLoader();
-                alert("Gagal impor: " + err.message + "\nSebagian data mungkin sudah tersimpan; muat ulang halaman untuk memeriksa.");
+                alert("Gagal impor: " + window.firebaseErrorText(err) + "\nSebagian data mungkin sudah tersimpan; muat ulang halaman untuk memeriksa.");
             } finally {
                 window.isSavingData = false;
             }
@@ -2286,7 +2315,7 @@
                     window.renderSiswaTable();
                 } catch (err) {
                     window.hideLoader();
-                    alert("Gagal reset: " + err.message);
+                    alert("Gagal reset: " + window.firebaseErrorText(err));
                 } finally {
                     window.isSavingData = false;
                 }
@@ -2324,7 +2353,7 @@
                 window.showSuccessModal("Berhasil", "Pengaturan Jam Pelajaran tersimpan!");
             } catch (err) {
                 window.hideLoader();
-                alert("Gagal menyimpan JP: " + err.message);
+                alert("Gagal menyimpan JP: " + window.firebaseErrorText(err));
             } finally {
                 window.isSavingData = false;
             }
@@ -2390,7 +2419,7 @@
                 window.showSuccessModal("Berhasil", tglEnd !== tgl ? `Hari libur ${window.formatDateRangeId(tgl, tglEnd)} (${window.countDays(tgl, tglEnd)} hari) tersimpan.` : "Tanggal libur tersimpan.");
             } catch (err) {
                 window.hideLoader();
-                alert("Gagal menyimpan: " + err.message);
+                alert("Gagal menyimpan: " + window.firebaseErrorText(err));
             } finally {
                 window.isSavingData = false;
             }
@@ -2408,7 +2437,7 @@
                     window.renderCalendarTable();
                 } catch (err) {
                     window.hideLoader();
-                    alert("Gagal hapus: " + err.message);
+                    alert("Gagal hapus: " + window.firebaseErrorText(err));
                 } finally {
                     window.isSavingData = false;
                 }
@@ -2429,7 +2458,7 @@
                     window.renderCalendarTable();
                 } catch (err) {
                     window.hideLoader();
-                    alert("Gagal reset: " + err.message);
+                    alert("Gagal reset: " + window.firebaseErrorText(err));
                 } finally {
                     window.isSavingData = false;
                 }
@@ -2797,7 +2826,7 @@
                 window.updateLivePrintPreview();
             } catch (err) {
                 window.hideLoader();
-                alert("Gagal menyimpan format cetak: " + err.message);
+                alert("Gagal menyimpan format cetak: " + window.firebaseErrorText(err));
             } finally {
                 window.isSavingData = false;
             }
@@ -2838,7 +2867,7 @@
                     ? await window.withLoader('Mengunduh seluruh data presensi untuk backup...', () => window.attApi.all())
                     : window.attApi.localList();
             } catch (err) {
-                alert('Gagal mengambil data presensi untuk backup: ' + err.message);
+                alert('Gagal mengambil data presensi untuk backup: ' + window.firebaseErrorText(err));
                 return;
             }
             const data = {
@@ -2908,7 +2937,7 @@
                 try {
                     imported = window.normalizeBackup(JSON.parse(e.target.result));
                 } catch (err) {
-                    alert('Gagal merestore: ' + err.message);
+                    alert('Gagal merestore: ' + window.firebaseErrorText(err));
                     return;
                 }
                 window._pendingRestore = imported;
@@ -2931,6 +2960,9 @@
                 if (window.isSavingData) return;
                 window.isSavingData = true;
                 try {
+                    if (window.attApi.isRemote() && window.adminWriteAllowed === false) {
+                        const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e;
+                    }
                     const resultMsg = mode === 'merge'
                         ? await window.mergeBackupData(imported)
                         : await window.replaceWithBackupData(imported);
@@ -2945,7 +2977,7 @@
                     window.loadPrintSettingsForm();
                 } catch (err) {
                     window.hideLoader();
-                    alert('Gagal merestore: ' + err.message + (mode === 'merge' ? '\nSebagian data mungkin sudah tertambah; proses gabungkan aman untuk diulang.' : ''));
+                    alert('Gagal merestore: ' + window.firebaseErrorText(err) + (mode === 'merge' ? '\nSebagian data mungkin sudah tertambah; proses gabungkan aman untuk diulang.' : ''));
                 } finally {
                     window.isSavingData = false;
                 }
@@ -3104,7 +3136,7 @@
                             (skipped ? ` ${skipped} kelas/tanggal dilewati karena sudah diisi dengan format baru.` : ''));
                     } catch (err) {
                         window.hideLoader();
-                        alert('Migrasi gagal: ' + err.message + '\nData lama belum dihapus; migrasi aman untuk diulang.');
+                        alert('Migrasi gagal: ' + window.firebaseErrorText(err) + '\nData lama belum dihapus; migrasi aman untuk diulang.');
                     } finally {
                         window.isSavingData = false;
                     }
@@ -3153,7 +3185,7 @@
                     if (document.getElementById('view-dashboard') && !document.getElementById('view-dashboard').classList.contains('hidden')) { window.renderDashboardView(); }
                     if (typeof window.renderSiswaTable === 'function') window.renderSiswaTable();
                     if (typeof window.renderCalendarTable === 'function') window.renderCalendarTable();
-                } catch (e) { window.hideLoader(); alert("Gagal mereset: " + e.message);
+                } catch (e) { window.hideLoader(); alert("Gagal mereset: " + window.firebaseErrorText(e));
                 } finally { window.isSavingData = false; }
             });
         };
